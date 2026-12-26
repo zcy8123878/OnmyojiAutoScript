@@ -35,4 +35,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    import os
+    import sys
+
+    hidden_arg_count = int(os.environ.pop("OAS_GUI_HIDDEN_ARG_COUNT", "0"))
+    sys.argv.extend(os.environ.pop(f"OAS_GUI_HIDDEN_ARG_{index}", "") for index in range(hidden_arg_count))
     main()

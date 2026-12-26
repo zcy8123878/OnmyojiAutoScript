@@ -3,11 +3,6 @@
 # github https://github.com/runhey
 
 from module.config.config import Config
-from module.config.utils import convert_to_underscore
-from module.config.config_model import ConfigModel
-
-from module.logger import logger
-from pydantic import BaseModel, ValidationError
 
 
 
@@ -39,34 +34,6 @@ class ConfigModify(Config):
         :return:
         """
         return self.model.gui_task(task=task)
-
-    def gui_set_task(self, task: str, group: str, argument: str, value) -> bool:
-        """
-        设置给gui显示的任务 的参数的具体值
-        :return:
-        """
-        task = convert_to_underscore(task)
-        group = convert_to_underscore(group)
-        argument = convert_to_underscore(argument)
-
-        path = f'{task}.{group}.{argument}'
-        task_object = getattr(self.model, task, None)
-        group_object = getattr(task_object, group, None)
-        argument_object = getattr(group_object, argument, None)
-
-        if argument_object is None:
-            logger.error(f'gui_set_task {task}.{group}.{argument}.{value} failed')
-            return False
-
-        try:
-            setattr(group_object, argument, value)
-            argument_object = getattr(group_object, argument, None)
-            logger.info(f'gui_set_task {task}.{group}.{argument}.{argument_object}')
-            super().save()  # 我是没有想到什么方法可以使得属性改变自动保存的
-            return True
-        except ValidationError as e:
-            logger.error(e)
-            return False
 
     def gui_task_list(self) -> str:
         """

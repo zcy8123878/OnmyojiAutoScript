@@ -152,11 +152,10 @@ class ProcessManager(QObject):
         :return:
         """
         if config in self.processes:
-            if not self.processes[config].is_alive():  # 如果进程已经死亡，那么就重新启动
+            if self.processes[config].is_alive():
+                self.processes[config].stop()
+            else:
                 logger.info(f'{config} process is dead, restart it')
-
-
-            self.processes[config].terminate()  # 强制结束进程
             self.update_queue.put({config: {"task": {}, "pending": [], "waiting": []}})
             if self.ports[config] is None:
                 logger.error(f'{config} port {config} is None')
@@ -481,10 +480,9 @@ class ProcessManager(QObject):
         :return:
         """
         if not self.processes[config].is_alive():
-            logger.info(f'Start script {config}')
-            return self.restart(config)
+            self.restart(config)
 
-        logger.info(f'Script {config} is already running')
+        logger.info(f'Start script {config}')
 
         self.clients[config].start_loop()
 

@@ -9,6 +9,8 @@ import random
 
 from datetime import datetime, timedelta
 from cached_property import cached_property
+from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic_core import PydanticSerializationError
 from threading import Lock
 
 from module.base.filter import Filter
@@ -136,6 +138,35 @@ class Config(ConfigState, ConfigManual, ConfigWatcher, ConfigMenu):
         :return:
         """
         return self.model.gui_args(task=task)
+
+    def gui_set_task(self, task: str, group: str, argument: str, value) -> bool:
+        task, group, argument = map(convert_to_underscore, (task, group, argument))
+        path = f'{task}.{group}.{argument}'
+        task_object = getattr(self.model, task, None)
+        group_object = getattr(task_object, group, None)
+        if not isinstance(group_object, BaseModel) or argument not in type(group_object).model_fields:
+            logger.warning(f'Unknown setting: {path}')
+            return False
+
+        field = type(group_object).model_fields[argument]
+        try:
+            validated = TypeAdapter(field.rebuild_annotation()).validate_python(value)
+        except ValidationError as exc:
+            message = exc.errors(include_input=False)[0]['msg']
+            logger.warning(f'Invalid setting {path}: {message}')
+            return False
+
+        previous = getattr(group_object, argument)
+        setattr(group_object, argument, validated)
+        try:
+            self.save()
+        except (OSError, PydanticSerializationError) as exc:
+            setattr(group_object, argument, previous)
+            logger.warning(f'Could not save setting {path}: {type(exc).__name__}')
+            return False
+
+        logger.info(f'Saved setting {path}')
+        return True
 
     def get_arg(self, task: str, group: str, argument: str):
         """

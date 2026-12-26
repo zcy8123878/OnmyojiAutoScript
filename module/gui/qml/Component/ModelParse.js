@@ -1,5 +1,29 @@
 .pragma library
 
+function usesMinutes(field) {
+    return field && field.type === "time" &&
+           (field.name === "limit_time" || field.name.endsWith("_limit_time"))
+}
+
+function minutesFromTime(value) {
+    const parts = /^(\d{2}):(\d{2}):(\d{2})$/.exec(value)
+    if (!parts)
+        return ""
+    const minutes = Number(parts[1]) * 60 + Number(parts[2]) + Number(parts[3]) / 60
+    return String(Number(minutes.toFixed(4)))
+}
+
+function timeFromMinutes(value) {
+    const input = value.trim()
+    if (!/^(\d+(\.\d+)?|\.\d+)$/.test(input))
+        return null
+    const seconds = Math.round(Number(input) * 60)
+    if (seconds >= 24 * 60 * 60)
+        return null
+    return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+        .map(part => String(part).padStart(2, "0")).join(":")
+}
+
 
 //
 //*****************************请注意下面的函数只适用与pydantic生成的task的参数

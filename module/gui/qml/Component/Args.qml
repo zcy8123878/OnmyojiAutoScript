@@ -25,6 +25,8 @@ Item {
     }
 
     function configDescription(modelData) {
+        if (MP.usesMinutes(modelData))
+            return configLabel("Enter minutes. For example, 60 is one hour and 0.5 is 30 seconds.", "runtime_minutes_help")
         const source = modelData && modelData.description
         if (!source)
             return ""
@@ -35,7 +37,12 @@ Item {
     component SettingLabel: RowLayout {
         id: fieldLabel
         property var modelData: null
-        readonly property string label: modelData ? configLabel(modelData.title, modelData.name) : ""
+        readonly property string label: {
+            if (!modelData)
+                return ""
+            const title = configLabel(modelData.title, modelData.name)
+            return MP.usesMinutes(modelData) ? configLabel("%1 (minutes)", "runtime_minutes_label").arg(title) : title
+        }
         readonly property string description: configDescription(modelData)
         spacing: 4
 
@@ -202,6 +209,8 @@ Item {
         SettingField {
             id: stringItem
             readonly property bool isDateTime: modelData !== null && (modelData.type === "date_time" || defaultText.startsWith("2023-01-01"))
+            readonly property bool isDuration: MP.usesMinutes(modelData) || false
+            property string savedDuration: valueText
             readonly property bool canPickWindow: taskName === "Script" && modelData !== null && modelData.name === "handle"
             width: parent.width
             implicitHeight: Math.max(fieldLabel.implicitHeight, string_text.height + 4, windowPicker.visible ? windowPicker.height + 4 : 0)
@@ -215,9 +224,24 @@ Item {
                     right: windowPicker.visible ? windowPicker.left : parent.right
                     rightMargin: windowPicker.visible ? 6 : 0
                 }
-                text: valueText
-                placeholderText: defaultText
+                text: stringItem.isDuration ? MP.minutesFromTime(stringItem.savedDuration) : valueText
+                placeholderText: stringItem.isDuration ? MP.minutesFromTime(defaultText) : defaultText
                 onEditingFinished: {
+                    if (stringItem.isDuration) {
+                        const duration = MP.timeFromMinutes(text)
+                        if (duration === null) {
+                            showError(configLabel("Enter a valid number of minutes below 24 hours.", "runtime_minutes_invalid"))
+                        } else if (duration !== stringItem.savedDuration) {
+                            if (stringItem.saveValue(duration)) {
+                                stringItem.savedDuration = duration
+                                showSuccess(qsTr("Successful setting"))
+                            } else {
+                                showError(qsTranslate("TaskList", "Could not save"))
+                            }
+                        }
+                        text = MP.minutesFromTime(stringItem.savedDuration)
+                        return
+                    }
                     if(stringItem.isDateTime){
                         if(string_text.text === ""){
                             string_text.text = utils.current_datetime()
@@ -226,6 +250,8 @@ Item {
 
                     if (stringItem.saveValue(text)) {
                         showSuccess( qsTr("Successful setting"))
+                    } else {
+                        showError(qsTranslate("TaskList", "Could not save"))
                     }
                 }
             }

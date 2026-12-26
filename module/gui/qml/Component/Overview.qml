@@ -49,6 +49,7 @@ Item {
                     onClicked: {
                         showSuccess(qsTr("Restarting %1").arg(configName))
                         process_manager.restart(configName)
+                        clearSchedule()
                         setStatus(MainEvent.RunStatus.Free)
                         textLog.text = ''
                         textLog.currentLine = 0
@@ -59,25 +60,18 @@ Item {
                     Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
                     Layout.rightMargin: 16
                     text: overStatus.runStatus === MainEvent.RunStatus.Run ? qsTr("Stop") : qsTr("Start")
-                    selected: {if(overStatus.runStatus === MainEvent.RunStatus.Free){return true}
-                                else{return false}}
-                    disabled: {if(overStatus.runStatus === MainEvent.RunStatus.Error ||
-                                  overStatus.runStatus === MainEvent.RunStatus.Empty){return true}
-                               else{return false}
-                    }
+                    selected: overStatus.runStatus === MainEvent.RunStatus.Free
+                    disabled: overStatus.runStatus !== MainEvent.RunStatus.Free &&
+                              overStatus.runStatus !== MainEvent.RunStatus.Run
                     onClicked: {
-                        console.debug(overStatus.runStatus)
-                        if(overStatus.runStatus === MainEvent.RunStatus.Free){
-                            //如果这个时候初始化好了但是还没有运行脚本
+                        if (overStatus.runStatus === MainEvent.RunStatus.Free) {
                             setStatus(MainEvent.RunStatus.Run)
                             process_manager.start_script(root.configName)
-                            return
-                        }
-                        if(overStatus.runStatus === MainEvent.RunStatus.Run){
-                            // 如果这个时候运行中
+                        } else if (overStatus.runStatus === MainEvent.RunStatus.Run) {
                             setStatus(MainEvent.RunStatus.Empty)
                             process_manager.stop_script(root.configName)
-                            return
+                            clearSchedule()
+                            setStatus(MainEvent.RunStatus.Free)
                         }
                     }
 
@@ -375,5 +369,11 @@ Item {
     }
     function setStatus(s){
         overStatus.runStatus = s
+    }
+
+    function clearSchedule() {
+        task_running.setData("{}")
+        pendingListModel.clear()
+        waitingListModel.clear()
     }
 }
