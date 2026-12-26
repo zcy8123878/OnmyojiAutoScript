@@ -60,7 +60,7 @@ Item {
         }
         root.visible = true
         const d = JSON.parse(data)
-        task_running.name = d["name"]
-        task_running.nextRun = d["next_run"]
+        root.name = d["name"]
+        root.nextRun = d["next_run"]
     }
 }

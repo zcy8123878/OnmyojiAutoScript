@@ -157,6 +157,7 @@ class ProcessManager(QObject):
 
 
             self.processes[config].terminate()  # 强制结束进程
+            self.update_queue.put({config: {"task": {}, "pending": [], "waiting": []}})
             if self.ports[config] is None:
                 logger.error(f'{config} port {config} is None')
             if self.clients[config] is None:
@@ -461,7 +462,7 @@ class ProcessManager(QObject):
 
                 logger.info(f'Update thread get')
                 for key, value in update.items():
-                    if "task" and "pending" and "waiting" in value:
+                    if isinstance(value, dict) and {"task", "pending", "waiting"} <= value.keys():
                         self.sig_update_task.emit(key, json.dumps(value["task"]))
                         self.sig_update_pending.emit(key, json.dumps(value["pending"]))
                         self.sig_update_waiting.emit(key, json.dumps(value["waiting"]))
@@ -497,6 +498,7 @@ class ProcessManager(QObject):
         if config in self.processes:
             logger.info(f'Stop script {config}')
             self.processes[config].stop()
+            self.update_queue.put({config: {"task": {}, "pending": [], "waiting": []}})
         else:
             logger.info(f'Script {config} is not running')
 

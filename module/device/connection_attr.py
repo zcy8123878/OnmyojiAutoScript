@@ -266,15 +266,15 @@ class ConnectionAttr:
         #     if os.path.exists(file):
         #         return os.path.abspath(file)
 
-        # Try adb in python environment
         import shutil
         import sys
-        file = os.path.join(sys.executable, '../Lib/site-packages/adbutils/binaries/adb.exe')
-        file = os.path.abspath(file).replace('\\', '/')
-        if os.path.exists(file):
-            return file
 
-        if sys.platform != 'win32':
+        if sys.platform == 'win32':
+            bundled_adb = os.path.join(os.path.dirname(adbutils.__file__), 'binaries', 'adb.exe')
+            if os.path.isfile(bundled_adb):
+                return bundled_adb
+
+        else:
             system_adb = shutil.which('adb')
             if system_adb:
                 return system_adb

@@ -229,34 +229,27 @@ class Script:
         ret, buffer = cv2.imencode('.jpg', img)
         yield buffer.tobytes()
 
-    def _gui_update_tasks(self) -> None:
-        """
-        获取更新任务后 pending waiting 的任务 和 当前的任务的数据。打包给gui显示
-        :return:
-        """
-        data = {}
-        pending = []
-        waiting = []
-        task = {}
-        if self.config.task is not None and self.config.task.next_run < datetime.now():
-            task["name"] = self.config.task.command
-            task["next_run"] = str(self.config.task.next_run)
-        data["task"] = task
+    def _gui_update_tasks(self, running_task: str = '') -> None:
+        if self.gui_update_task is None:
+            return
 
-        for p in self.config.pending_task[1:]:
-            item = {"name": p.command, "next_run": str(p.next_run)}
-            pending.append(item)
+        config = self.config
+        running = {}
+        if running_task:
+            scheduled = getattr(config.model, convert_to_underscore(running_task))
+            running = {"name": running_task, "next_run": str(scheduled.scheduler.next_run)}
 
-        for w in self.config.waiting_task:
-            item = {"name": w.command, "next_run": str(w.next_run)}
-            waiting.append(item)
-
-
-        data["pending"] = pending
-        data["waiting"] = waiting
-
-        if self.gui_update_task is not None:
-            self.gui_update_task(data)
+        self.gui_update_task({
+            "task": running,
+            "pending": [
+                {"name": task.command, "next_run": str(task.next_run)}
+                for task in config.pending_task if task.command != running_task
+            ],
+            "waiting": [
+                {"name": task.command, "next_run": str(task.next_run)}
+                for task in config.waiting_task if task.command != running_task
+            ],
+        })
 
     def _gui_set_status(self, status: str) -> None:
         """
@@ -343,6 +336,7 @@ class Script:
         while True:
             task = self.config.get_next()
             self.config.task = task
+            self._gui_update_tasks()
             if self.state_queue:
                 self.state_queue.put({"schedule": self.config.get_schedule_data()})
             now = datetime.now()
@@ -746,8 +740,14 @@ class Script:
             logger.hr(task, level=0)
             self.config.model.running_task = task
             _task_start = datetime.now()
-            success = self.run(inflection.camelize(task))
-            self.config.model.running_task = ''
+            self._gui_update_tasks(running_task=task)
+            try:
+                success = self.run(inflection.camelize(task))
+            finally:
+                self.config.model.running_task = ''
+                if self.gui_update_task is not None:
+                    self.config.update_scheduler()
+                    self._gui_update_tasks()
             logger.info(f'Scheduler: End task `{task}`')
             self.is_first_task = False
             self.anti_ban_guard.record_active((datetime.now() - _task_start).total_seconds())
