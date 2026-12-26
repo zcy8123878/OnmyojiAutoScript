@@ -1,32 +1,30 @@
 # This Python file uses the following encoding: utf-8
 # @author runhey
 # github https://github.com/runhey
+from __future__ import annotations
+
 import socket
 import random
-import zerorpc
-import asyncio
-import cv2
-import msgpack
-import numpy as np
 import io
 import json
+from importlib import import_module
 
-from typing import Union, Any, Dict
-from cached_property import cached_property
-from PySide6.QtCore import QObject, Slot, Signal, Property
+from typing import TYPE_CHECKING, Dict
+from PySide6.QtCore import QObject, QThreadPool, Slot, Signal
 from PySide6.QtGui import QImage
 from queue import Queue, Empty
-from rich.console import Console
 from multiprocessing.managers import SyncManager
-# from multiprocessing import Queue
 from threading import Thread
 
 from module.base.log_highlighter import highlight_text
 from module.gui.process.script_process import ScriptProcess
 from module.config.config_menu import ConfigMenu
-from module.config.config_modify import ConfigModify
 from module.gui.context.add import Add
 from module.logger import logger
+
+if TYPE_CHECKING:
+    import zerorpc
+    from module.config.config_modify import ConfigModify
 
 
 def is_port_in_use(ip, port) -> bool:
@@ -57,6 +55,7 @@ class ProcessManager(QObject):
     sig_update_task = Signal(str, str)  # 更新当前运行的任务任务信号
     sig_update_pending = Signal(str, str)  # 更新等待运行的任务信号
     sig_update_waiting = Signal(str, str)  # 更新等待运行的任务信号
+    configViewReady = Signal(int, "QVariantMap")
 
     def __init__(self) -> None:
         """
@@ -68,16 +67,13 @@ class ProcessManager(QObject):
         self.ports: Dict[str, int] = {}  # 持有所有的端口
         self.clients = {}  # zerorpc连接的客户端
 
-        self.manager = SyncManager()  # 管理器
-        self.manager.start()
+        self.manager = None
         self.log_queue: Dict[str, Queue] = {}  # 日志队列
         self.log_thread: Dict[str, Thread] = {}  # 日志线程
 
         self.update_queue: Queue = None  # 每次更新任务的时候push进来给gui显示
         self.update_thread: Thread = None  # 更新线程
-        self.start_update_tasks()  # 启动更新线程
-
-        # self.event_loop = asyncio.get_event_loop()  # 事件循环
+        self._settings_request_id = 0
 
 
 
@@ -99,6 +95,14 @@ class ProcessManager(QObject):
         :return:
         """
         if config not in self.processes:
+            import zerorpc
+
+            if self.manager is None:
+                manager = SyncManager()
+                manager.start()
+                self.manager = manager
+                self.start_update_tasks()
+
             # 初始化端口
             port = 40000 + random.randint(0, 200)
             while is_port_in_use('127.0.0.1', port):
@@ -224,6 +228,7 @@ class ProcessManager(QObject):
             return self.clients[config]
         else:
             if config not in self.configs:
+                from module.config.config_modify import ConfigModify
                 self.configs[config] = ConfigModify(config)  # 初始化一个
             return self.configs[config]
 
@@ -257,6 +262,45 @@ class ProcessManager(QObject):
             logger.info(f'Script {config} is not running')
             return None
 
+    @Slot(str, str, result="QVariantMap")
+    def gui_task_settings(self, config: str, task: str) -> dict[str, str]:
+        from module.config.config_model import ConfigModel
+
+        model = ConfigModel(config_name=config)
+        return {'args': model.gui_args(task), 'values': model.gui_task(task)}
+
+    def preload_config_model(self) -> None:
+        def preload():
+            try:
+                import_module('module.config.config_model')
+            except Exception:
+                logger.exception('Could not preload the GUI configuration model')
+
+        QThreadPool.globalInstance().start(preload)
+
+    def _request_config_view(self, load_settings) -> int:
+        self._settings_request_id += 1
+        request_id = self._settings_request_id
+
+        def load():
+            try:
+                settings = load_settings()
+            except Exception:
+                logger.exception('Could not load configuration for the GUI')
+                settings = {}
+            self.configViewReady.emit(request_id, settings)
+
+        QThreadPool.globalInstance().start(load)
+        return request_id
+
+    @Slot(str, str, result=int)
+    def request_task_settings(self, config: str, task: str) -> int:
+        return self._request_config_view(lambda: self.gui_task_settings(config, task))
+
+    @Slot(str, result=int)
+    def request_task_list(self, config: str) -> int:
+        return self._request_config_view(lambda: {'tasks': self.gui_task_list(config)})
+
     @Slot(str, str, str, str, str, result="bool")
     def gui_set_task(self, config: str, task: str, group: str, arg: str, value) -> bool:
         """
@@ -268,15 +312,10 @@ class ProcessManager(QObject):
         :param value:
         :return:
         """
-        if config in self.clients:
-            logger.info(f'Gui set value of {config} {task}')
-            if self.check_script(config).gui_set_task(task, group, arg, value):
-                return True
-            else:
-                return False
-        else:
-            logger.info(f'Script {config} is not running')
+        if not config:
             return False
+        logger.info(f'Gui set value of {config} {task}')
+        return self.check_script(config).gui_set_task(task, group, arg, value)
 
     @Slot(str, str, str, str, bool, result="bool")
     def gui_set_task_bool(self, config: str, task: str, group: str, arg: str, value: bool) -> bool:
@@ -289,15 +328,7 @@ class ProcessManager(QObject):
         :param value:
         :return:
         """
-        if config in self.clients:
-            logger.info(f'Gui set value of {config} {task}')
-            if self.check_script(config).gui_set_task(task, group, arg, value):
-                return True
-            else:
-                return False
-        else:
-            logger.info(f'Script {config} is not running')
-            return False
+        return self.gui_set_task(config, task, group, arg, value)
 
     @Slot(str, str, str, str, float, result="bool")
     def gui_set_task_number(self, config: str, task: str, group: str, arg: str, value) -> bool:
@@ -310,15 +341,7 @@ class ProcessManager(QObject):
         :param value:
         :return:
         """
-        if config in self.clients:
-            logger.info(f'Gui set value of {config} {task}')
-            if self.check_script(config).gui_set_task(task, group, arg, value):
-                return True
-            else:
-                return False
-        else:
-            logger.info(f'Script {config} is not running')
-            return False
+        return self.gui_set_task(config, task, group, arg, value)
 
     @Slot(str, result="QImage")
     def gui_mirror_image(self, config: str) -> QImage:
@@ -327,6 +350,9 @@ class ProcessManager(QObject):
         :return:
         """
         if config in self.clients:
+            import cv2
+            import numpy as np
+
             logger.info(f'Gui get mirror image of {config}')
             # 接收流对象
             stream = self.clients[config].gui_mirror_image()
@@ -353,12 +379,9 @@ class ProcessManager(QObject):
 
     @Slot(str, result="QString")
     def gui_task_list(self, config: str) -> str:
-        if config in self.clients:
-            logger.info(f'Gui get {config} task list')
-            return self.check_script(config).gui_task_list()
-        else:
-            logger.info(f'Script {config} is not running')
-            return None
+        from module.config.config_model import ConfigModel
+
+        return ConfigModel(config_name=config).gui_task_list()
 
 
 

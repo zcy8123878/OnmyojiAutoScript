@@ -11,11 +11,13 @@ import "./Component/"
 FluWindow {
     id:window
     title: "oas"
-    width: 1100
-    height: 720
+    readonly property int availableWidth: Screen.desktopAvailableWidth || 960
+    readonly property int availableHeight: Screen.desktopAvailableHeight || 620
+    width: Math.min(960, Math.floor(availableWidth * 0.9))
+    height: Math.min(620, Math.floor(availableHeight * 0.9))
     closeDestory:false
-    minimumWidth: 520
-    minimumHeight: 460
+    minimumWidth: Math.min(520, Math.floor(availableWidth * 0.9))
+    minimumHeight: Math.min(460, Math.floor(availableHeight * 0.9))
     launchMode: FluWindow.SingleTask
 
     FluAppBar{
@@ -68,10 +70,6 @@ FluWindow {
 //            process_manager.create_all()
         }
     }
-//    Notity{
-//        id: notity
-//    }
-
     FluNavigationView{
         id:nav_view
         anchors.fill: parent
@@ -86,8 +84,6 @@ FluWindow {
             footerItems.navigationView = nav_view
             nav_view.setCurrentIndex(0)
             items.addFluPaneItems()
-
-            notity.open()
         }
     }
     Component.onCompleted:{

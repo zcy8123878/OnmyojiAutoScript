@@ -111,6 +111,7 @@
 </context>
 <context>
     <name>ScriptView</name>
+    <message><source>Could not load settings</source><translation>无法加载设置</translation></message>
     <message>
         <source>Overview</source>
         <translation>总览</translation>
@@ -204,9 +205,50 @@
 	<message><source>WantedQuests</source><translation>悬赏封印</translation></message>
 	<message><source>Tako</source><translation>石距</translation></message>
 	<message><source>AutoCheckinBigGod</source><translation>大神签到</translation></message>
+    <message><source>NotifyTest</source><translation>推送测试</translation></message>
+    <message><source>SixRealms</source><translation>六道之门</translation></message>
+    <message><source>Hyakkiyakou</source><translation>百鬼夜行</translation></message>
+    <message><source>HeroTest</source><translation>英杰试炼</translation></message>
+    <message><source>FindJade</source><translation>寻找勾玉协作</translation></message>
+    <message><source>MemoryScrolls</source><translation>追忆绘卷</translation></message>
+    <message><source>AbyssShadows</source><translation>狭间暗域</translation></message>
+    <message><source>GuildBanquet</source><translation>阴阳寮宴会</translation></message>
+    <message><source>DemonRetreat</source><translation>首领退治</translation></message>
+    <message><source>GuildActivityMonitor</source><translation>寮活动监控</translation></message>
+    <message><source>MetaDemon</source><translation>超鬼王</translation></message>
+    <message><source>FrogBoss</source><translation>对弈竞猜</translation></message>
+    <message><source>FloatParade</source><translation>花车巡游</translation></message>
+    <message><source>Quiz</source><translation>活动答题</translation></message>
+    <message><source>KittyShop</source><translation>猫掌柜商店</translation></message>
+    <message><source>DyeTrials</source><translation>灵染试炼</translation></message>
+    <message><source>BudokaiTournament</source><translation>武道大会</translation></message>
+</context>
+<context>
+    <name>Overview</name>
+    <message><source>Scheduler</source><translation>任务调度</translation></message>
+    <message><source>Restart</source><translation>重启</translation></message>
+    <message><source>Restarting %1</source><translation>正在重启 %1</translation></message>
+    <message><source>Start</source><translation>启动</translation></message>
+    <message><source>Stop</source><translation>停止</translation></message>
+    <message><source>Running</source><translation>运行中</translation></message>
+    <message><source>Pending</source><translation>待执行</translation></message>
+    <message><source>Waiting</source><translation>等待中</translation></message>
+    <message><source>Log</source><translation>日志</translation></message>
+    <message><source>Auto Scroll On</source><translation>自动滚动已开启</translation></message>
+    <message><source>Auto Scroll Off</source><translation>自动滚动已关闭</translation></message>
+</context>
+<context>
+    <name>Add</name>
+    <message><source>Add new config</source><translation>新建配置</translation></message>
+    <message><source>New name</source><translation>配置名称</translation></message>
+    <message><source>Copy from existing config</source><translation>复制来源</translation></message>
 </context>
 <context>
     <name>TaskList</name>
+    <message><source>Could not load tasks</source><translation>无法加载任务总览</translation></message>
+    <message><source>Settings</source><translation>设置</translation></message>
+    <message><source>Saved</source><translation>已保存</translation></message>
+    <message><source>Could not save</source><translation>保存失败</translation></message>
 	    <message><source>Daily Task</source><translation>日常任务</translation></message>
     <message><source>AreaBoss</source><translation>地狱鬼王</translation></message>
     <message><source>GoldYoukai</source><translation>金币妖怪</translation></message>
@@ -256,6 +298,28 @@
 </context>
 <context>
     <name>Args</name>
+    <message><source>Drag onto the emulator window</source><translation>按住并拖到模拟器窗口，松开获取句柄</translation></message>
+    <message><source>No external window selected</source><translation>未选中窗口，请拖到模拟器上松开</translation></message>
+    <message><source>Could not save window handle</source><translation>无法保存窗口句柄</translation></message>
+    <message><source>Selected: %1</source><translation>已选中：%1</translation></message>
+    <message><source>Setting details</source><translation>查看功能详情</translation></message>
+    <message><source>Close details</source><translation>关闭</translation></message>
+    <message><source>%1 Settings</source><translation>%1设置</translation></message>
+    <message><source>Package Name</source><translation>游戏客户端</translation></message>
+    <message><source>Desktop</source><translation>桌面版</translation></message>
+    <message><source>Emulatorinfo Type</source><translation>模拟器类型</translation></message>
+    <message><source>Emulatorinfo Name</source><translation>模拟器实例名称</translation></message>
+    <message><source>Emulatorinfo Path</source><translation>模拟器安装路径</translation></message>
+    <message><source>Emulator Window Minimize</source><translation>最小化模拟器窗口</translation></message>
+    <message><source>Run Background Only</source><translation>仅后台运行</translation></message>
+    <message><source>Error Repeated</source><translation>重复出错时关闭模拟器</translation></message>
+    <message><source>AntiBan</source><translation>运行时段与休息</translation></message>
+    <message><source>Sleep Start</source><translation>休息开始时间</translation></message>
+    <message><source>Sleep End</source><translation>休息结束时间</translation></message>
+    <message><source>Daily Active Limit</source><translation>每日运行时长上限</translation></message>
+    <message><source>Long Rest Duration</source><translation>长休息时长</translation></message>
+    <message><source>Queue Mode</source><translation>启用实例排队</translation></message>
+    <message><source>Queue Idle Threshold</source><translation>排队空闲阈值</translation></message>
 	<message>
         <source>Setting</source>
         <translation>设置</translation>
@@ -303,8 +367,8 @@
 [雷电模拟器](全系列通用): "雷电模拟器"
 
 句柄号 Handle:
-某些模拟器多开时具有相同的句柄标题（说的就是MuMu），此时需要手动获取模拟器的句柄号手动设置。
-获取工具请查阅文档：[模拟器支持] </translation>
+某些多开窗口的标题相同。按住输入框旁的取窗图标，拖到对应的模拟器画面后松开，即可自动填写句柄号。
+模拟器重启后如果句柄变了，重新拖一次即可。</translation>
     </message>
 	<message>
         <source>screenshot_method_help</source>
@@ -345,6 +409,10 @@ window_background >>> DroidCast_raw >  ADB_nc >> DroidCast > uiautomator2 ~= ADB
 	<message><source>Success Interval</source><translation>执行任务成功后设定下次执行的间隔时间</translation></message>
 	<message><source>Failure Interval</source><translation>执行任务失败后设定下次执行的间隔时间</translation></message>
 	<message><source>Server Update</source><translation>强制设定服务时间</translation></message>
+    <message><source>Delay Date</source><translation>固定时间延后天数</translation></message>
+    <message><source>delay_date_help</source><translation>启用固定运行时间后，安排在几天后的指定时刻执行。</translation></message>
+    <message><source>Float Time</source><translation>最长随机延迟</translation></message>
+    <message><source>float_time_help</source><translation>在计划时间后增加随机延迟，最长不超过此时长。设为 00:00:00 表示不延迟。</translation></message>
 	<message><source>enable_help</source><translation>将这个任务加入调度器</translation></message>
 	<message><source>next_run_help</source><translation>会根据下面的间隔时间自动计算时间，清空后回车即可设置为当前</translation></message>
 	<message><source>priority_help</source><translation>如果设置调度规则为基于优先级，则该选项有效
@@ -739,5 +807,15 @@ Refresh：直接刷新，如果刷新操作进入CD，将标记为失败并退�
 	<message><source>Time Of Mystery</source><translation>强制设定出现神秘商店当天的执行时间</translation></message>
 	<message><source>time_of_mystery_help</source><translation>限定[00:00:01-23:30:00],这将使你无视掉调度器的Interval。保持默认'00:00:00'表示不使用</translation></message>
 	<message><source>TakoConfig</source><translation>石距加成</translation></message>
+</context>
+<context>
+    <name>ArgOptions</name>
+    <message><source>auto</source><translation>自动</translation></message>
+    <message><source>Filter</source><translation>按任务规则排序</translation></message>
+    <message><source>FIFO</source><translation>按计划时间排序</translation></message>
+    <message><source>Priority</source><translation>按优先级排序</translation></message>
+    <message><source>leader</source><translation>队长</translation></message>
+    <message><source>member</source><translation>队员</translation></message>
+    <message><source>alone</source><translation>单人</translation></message>
 </context>
 </TS>

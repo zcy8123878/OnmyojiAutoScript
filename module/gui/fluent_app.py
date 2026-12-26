@@ -12,6 +12,7 @@ from pathlib import Path
 from module.gui.utils import get_work_path
 from module.gui.Bridge import bridge
 from module.logger import logger
+from module.server.i18n import Addition
 
 # import module.gui.qml_rcc
 import module.gui.res_rcc
@@ -84,6 +85,12 @@ class Translator(QObject):
         self.path_zh_CN = str((Path.cwd() / "module" / "config" / "i18n" / "zh_CN.qm").resolve())
 
         self.translator = QTranslator()
+        self.asset_translations = Addition.load_additions()
+
+    @Slot(str, str, result=str)
+    def asset_text(self, key: str, language: str) -> str:
+        locale = {'简体中文': 'zh-CN', 'English': 'en-US'}.get(language)
+        return self.asset_translations.get(locale, {}).get(key, '')
 
     @Slot(str)
     def set_language(self, language: str) -> None:
@@ -92,19 +99,19 @@ class Translator(QObject):
         :param language:
         :return:
         """
-        if language == "简体中文":
-            if not self.translator.load(self.path_zh_CN):
-                logger.error("load language 简体中文 failed!")
-            QGuiApplication.installTranslator(self.translator)
-            self._engine.retranslate()
+        path = {'简体中文': self.path_zh_CN, 'English': self.path_en_US}.get(language)
+        if path is None:
             return
 
-        if language == "English":
-            if not self.translator.load(self.path_en_US):
-                logger.error("load language English failed!")
-            QGuiApplication.installTranslator(self.translator)
-            self._engine.retranslate()
+        translator = QTranslator()
+        if not translator.load(path):
+            logger.error(f'load language {language} failed!')
             return
+
+        self._app.removeTranslator(self.translator)
+        self.translator = translator
+        self._app.installTranslator(translator)
+        self._engine.retranslate()
 
 class DpiScale(QObject):
     def __init__(self) -> None:

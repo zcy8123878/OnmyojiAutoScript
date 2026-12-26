@@ -13,22 +13,11 @@ SplitPanel{
 
     onTitleChanged: {
         if(title === "Home"){
-//            const comp = Qt.createComponent("../../qml/Page/Home.qml")
-//            if (comp.status === Component.Ready) {
-//                setLoader(comp)
-
-//            }
             showDefalut()
         }else if(title === "Update"){
-            const updater = Qt.createComponent("../../qml/Page/Update.qml")
-            if (updater.status === Component.Ready) {
-                setLoader(updater)
-            }
+            setLoaderSource(Qt.resolvedUrl("Update.qml"))
         }else if(title === "NotifyTest"){
-            const notify_test = Qt.createComponent("../../qml/Content/NotifyTest.qml")
-            if (notify_test.status === Component.Ready) {
-                setLoader(notify_test)
-            }
+            setLoaderSource(Qt.resolvedUrl("../Content/NotifyTest.qml"))
         }
     }
     Component.onCompleted:{

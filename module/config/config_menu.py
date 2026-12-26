@@ -4,9 +4,6 @@
 import json
 
 from cached_property import cached_property
-from pydantic import BaseModel, ValidationError, validator, Field
-
-from module.config.utils import *
 
 
 class ConfigMenu:

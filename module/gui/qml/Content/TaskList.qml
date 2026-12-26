@@ -2,211 +2,187 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import FluentUI
-import '../Global'
 
-
-Item{
+Item {
     id: taskList
-    signal click(string title)
-    onClick: {
+    property string configName: ""
+    signal taskSelected(string taskId)
 
-    }
+    property var tasks: ({})
+    property var groups: ({})
+    property var collapsed: ({})
+    property int requestId: 0
+    readonly property int columnCount: Math.max(1, Math.min(3, Math.floor(taskView.width / 220)))
 
-    FluScrollablePage{
-        id: contentScrollable
-        width: 800
-        height: parent.height
-        spacing: 12
-        anchors.horizontalCenter: parent.horizontalCenter
-    }
+    function buildRows(taskGroups, collapsedGroups, columns) {
+        const rows = []
+        for (const group in taskGroups) {
+            rows.push({group: group, tasks: []})
+            if (collapsedGroups[group])
+                continue
 
-    // 任务组
-    Component{
-        id: group_item
-        FluExpander{
-            id: expander
-            property string groupName: ""
-            property string groupTitle: ""
-            property var argumentValue: {""}
-            property alias model: groupModel
-            expand: true
-            headerText: qsTr(groupTitle)
-            width: contentScrollable.width
-            contentHeight: groupGridView.height + 20
-            ListModel{
-                id: groupModel
-            }
-
-            GridLayout{
-                id: groupGridView
-                clip: true
-                columns: 3
-                anchors{
-                    top: parent.top
-                    topMargin: 12
-                    left: parent.left
-                    leftMargin: 12
-                    right: parent.right
-                    rightMargin: 15
-                    bottomMargin: 12
-                }
-                Repeater {
-                    delegate: task_item
-                    model: groupModel
-                }
-            }
+            const members = taskGroups[group]
+            for (let start = 0; start < members.length; start += columns)
+                rows.push({group: "", tasks: members.slice(start, start + columns)})
         }
+        return rows
     }
 
-    // 任务小项
-    Component{
-        id: task_item
-        FluArea{
-            id: task_root
-            width: 250
-            height: 50
-            visible: true
-            color: FluTheme.dark ? Window.active ?  Qt.rgba(38/255,44/255,54/255,1) : Qt.rgba(39/255,39/255,39/255,1) : Qt.rgba(251/255,251/255,253/255,1)
-
-            property alias name: taskName.text
-            property alias nextRun: taskTime.text
-            property alias enable: taskEnable.selected
-
-
-            FluText{
-                id: taskName
-                anchors{
-                    left: parent.left
-                    leftMargin: 6
-                    top: parent.top
-                    topMargin: 6
-                }
-                text: qsTr( model.task)
-                font: FluTextStyle.BodyStrong
-            }
-            FluText{
-                id: taskTime
-                anchors{
-                    left: parent.left
-                    leftMargin: 6
-                    bottom: parent.bottom
-                    bottomMargin: 6
-                }
-                text: model.next_run
-                font: FluTextStyle.Caption
-            }
-            FluCheckBox{
-                id: taskEnable
-                anchors{
-                    right: settingButton.left
-                    rightMargin: 6
-                    verticalCenter: parent.verticalCenter
-                }
-                selected: model.enable
-//                onSelectedChanged: {
-//                    if(process_manager.gui_set_task_bool(MainEvent.scriptName, task_root.name, 'scheduler', 'enable', selected)){
-//                        showSuccess("Enable")
-//                        return true
-//                    }
-//                    showSuccess('Disenable')
-//                }
-                clickFunc: function click_func(){
-                    selected = !selected
-                    if(process_manager.gui_set_task_bool(MainEvent.scriptName, model.task, 'scheduler', 'enable', selected)){
-                        showSuccess("Enable")
-                        return true
-                    }
-                    showSuccess('Disenable')
-                }
-
-                text: ''
-            }
-
-            FluButton{
-                id: settingButton
-                anchors{
-                    right: parent.right
-                    rightMargin: 10
-                    verticalCenter: parent.verticalCenter
-                }
-                text:"setting"
-                onClicked: {
-                    showSuccess(name)
-                    taskList.click(name)
-                    taskList.parent.parent.title = model.task
-                }
-            }
-        }
+    function toggleGroup(group) {
+        const updated = Object.assign({}, collapsed)
+        updated[group] = !updated[group]
+        collapsed = updated
     }
 
-
-
-    Component.onCompleted:{
-
-        var rawTaskList = process_manager.gui_task_list(MainEvent.scriptName)
-        var rawMenu     = process_manager.gui_menu()
-
-        console.log("TaskList rawTaskList =", rawTaskList)
-        console.log("TaskList rawMenu =", rawMenu)
-
-        var data = {}
-        var menu = {}
-
-        try {
-            data = JSON.parse(rawTaskList)
-        } catch (e) {
-            console.error("TaskList: JSON.parse task_list error:", e, "raw =", rawTaskList)
-            return   // 解析失败就不要往下走了
-        }
-
-        try {
-            menu = JSON.parse(rawMenu)
-        } catch (e) {
-            console.error("TaskList: JSON.parse menu error:", e, "raw =", rawMenu)
+    function setEnabled(taskId, enabled) {
+        if (!process_manager.gui_set_task_bool(configName, taskId, "scheduler", "enable", enabled)) {
+            showError(qsTr("Could not save"))
             return
         }
 
-        for(const key in menu){
-            if(key === "Overview" || key === 'TaskList' || key === 'Script' || key === 'Tools'){
-                continue
-            }
-            const groupData = classify(menu[key], data)
-            create_group(key, groupData)
+        const updated = Object.assign({}, tasks)
+        updated[taskId] = Object.assign({}, updated[taskId], {enable: enabled})
+        tasks = updated
+        showSuccess(qsTr("Saved"))
+    }
+
+    Component.onCompleted: requestId = process_manager.request_task_list(configName)
+
+    Connections {
+        target: process_manager
+        function onConfigViewReady(finishedId, result) {
+            if (finishedId !== taskList.requestId)
+                return
+
+            taskList.requestId = 0
+            if (result.tasks)
+                taskList.loadTasks(result.tasks)
+            else
+                showError(qsTr("Could not load tasks"))
         }
     }
 
+    function loadTasks(snapshotJson) {
+        const snapshot = JSON.parse(snapshotJson)
+        const menu = JSON.parse(process_manager.gui_menu())
+        const visibleGroups = {}
+        for (const group in menu) {
+            const members = menu[group].filter(taskId => taskId in snapshot)
+            if (members.length > 0)
+                visibleGroups[group] = members
+        }
+        tasks = snapshot
+        groups = visibleGroups
+    }
 
-    // 分类对每一个任务组，
-    // 第一个参数是这个菜单组的所有， 如["Script", "Restart", "GlobalGame"]
-    // 第二个参数是整个的数据
-    // 会提取data的数据 返回一个dict
-    function classify(group, data){
-        const result = {}
-        for(const item in data){
-            if(group.includes(item)){
-                result[item] = data[item]
+    BusyIndicator {
+        anchors.centerIn: parent
+        running: taskList.requestId !== 0
+        visible: running
+    }
+
+    ListView {
+        id: taskView
+        objectName: "taskOverviewList"
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(800, parent.width)
+        height: parent.height
+        clip: true
+        spacing: 6
+        cacheBuffer: 80
+        reuseItems: true
+        model: taskList.buildRows(taskList.groups, taskList.collapsed, taskList.columnCount)
+
+        ScrollBar.vertical: FluScrollBar {}
+
+        delegate: Column {
+            id: taskRow
+            required property var modelData
+            width: taskView.width - 12
+
+            FluButton {
+                visible: taskRow.modelData.group !== ""
+                width: parent.width
+                height: 34
+                onClicked: taskList.toggleGroup(taskRow.modelData.group)
+
+                contentItem: RowLayout {
+                    spacing: 8
+
+                    FluIcon {
+                        iconSource: taskList.collapsed[taskRow.modelData.group] ? FluentIcons.ChevronRight : FluentIcons.ChevronDown
+                        iconSize: 12
+                    }
+                    FluText {
+                        Layout.fillWidth: true
+                        text: qsTranslate("FluTreeView", taskRow.modelData.group)
+                        font: FluTextStyle.BodyStrong
+                    }
+                }
+            }
+
+            RowLayout {
+                width: parent.width
+                visible: taskRow.modelData.tasks.length > 0
+                spacing: 6
+
+                Repeater {
+                    model: taskRow.modelData.tasks
+
+                    FluArea {
+                        id: card
+                        required property string modelData
+                        readonly property var taskState: taskList.tasks[modelData]
+                        objectName: "taskOverviewCard"
+                        Layout.preferredWidth: Math.floor((taskRow.width - 6 * (taskList.columnCount - 1)) / taskList.columnCount)
+                        Layout.preferredHeight: 50
+
+                        FluText {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 8
+                            anchors.right: enabledBox.left
+                            anchors.rightMargin: 6
+                            anchors.top: parent.top
+                            anchors.topMargin: 5
+                            text: qsTranslate("FluTreeView", card.modelData)
+                            elide: Text.ElideRight
+                            font: FluTextStyle.BodyStrong
+                        }
+
+                        FluText {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 8
+                            anchors.right: settingsButton.left
+                            anchors.rightMargin: 6
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 5
+                            text: card.taskState ? card.taskState.next_run : ""
+                            elide: Text.ElideRight
+                            font: FluTextStyle.Caption
+                        }
+
+                        FluCheckBox {
+                            id: enabledBox
+                            anchors.right: settingsButton.left
+                            anchors.rightMargin: 6
+                            anchors.top: parent.top
+                            anchors.topMargin: 5
+                            selected: card.taskState ? card.taskState.enable : false
+                            clickFunc: () => taskList.setEnabled(card.modelData, !selected)
+                        }
+
+                        FluButton {
+                            id: settingsButton
+                            anchors.right: parent.right
+                            anchors.rightMargin: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("Settings")
+                            onClicked: taskList.taskSelected(card.modelData)
+                        }
+                    }
+                }
+                Item { Layout.fillWidth: true }
             }
         }
-        return result
-    }
-    // 创建一个的任务组
-    function create_group(groupName, groupData){
-        const object = group_item.createObject(contentScrollable)
-        if(object === null){
-            console.error('Create group item failed!')
-        }
-        object.groupName = groupName
-        object.groupTitle = qsTr(groupName)
-        object.argumentValue = groupData
-        for(const key in groupData){
-            const item ={"task": key,
-                          "enable": groupData[key]["enable"],
-                         "next_run": groupData[key]["next_run"]}
-            object.model.append(item)
-
-        }
-
-        contentScrollable.content.push(object)
-
     }
 }

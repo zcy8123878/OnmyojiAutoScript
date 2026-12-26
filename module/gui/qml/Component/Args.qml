@@ -3,146 +3,220 @@ import QtQuick.Controls
 import FluentUI
 import QtQuick.Layouts
 import "./ModelParse.js" as MP
+import "../Global"
 
 Item {
+    id: settingsForm
+    objectName: "taskSettingsForm"
     property string argsData: ""
     property string valueData: ""
     // 存入 配置名和 任务名两个 上下文
     property string configName: ""
     property string taskName: ""
-    signal updataData
-    FluScrollablePage{
-        id: contentScrollable
-        width: 700
-        height: parent.height
-        spacing: 12
-        anchors.horizontalCenter: parent.horizontalCenter
+    property var settingGroups: []
+
+    function configLabel(source, key, context) {
+        const language = MainEvent.language
+        const label = source || key
+        const translated = qsTranslate(context || "Args", label)
+        if (translated !== label || !translator)
+            return translated
+        return translator.asset_text(key, language) || label
     }
 
-    Component{
-        id: group_item
-        FluExpander{
-            id: expander
-            property string groupName: ""
-            property string groupTitle: ""
-            property var argumentValue: {""}
-            expand: true
-            headerText: qsTr(groupTitle) +" "+ qsTr("Setting")
-            width: contentScrollable.width
-            contentHeight: group_column.height + 20
-            Column{
-                id: group_column
-                spacing: 4
-                clip: true
-                anchors{
-                    top: parent.top
-                    topMargin: 12
-                    left: parent.left
-                    leftMargin: 15
-                    right: parent.right
-                    rightMargin: 15
-                    bottomMargin: 12
-                }
-            }
-            onArgumentValueChanged: {
-                for(let index in argumentValue){
-                    const arg = argumentValue[index]
-                    createItem(arg)
-//                    expander.contentHeight = group_column.height
-                }
-            }
-            /**
-             * 创建某个具体的字段
-             * @param {Object} arg 打包的变量大概长这样的：
-                {
-                    "name": "handle_error",
-                    "title": "Handle Error",
-                    "description": "none",
-                    "default": false,
-                    "type": "boolean",
-                    "value": false
-                }
-             * @returns {Object}
-             */
-            function createItem(arg){
-                if(arg === null){
-                    console.error("it is emtry when create arg")
-                    return
-                }
+    function configDescription(modelData) {
+        const source = modelData && modelData.description
+        if (!source)
+            return ""
+        const description = configLabel(source.replace(/\\n/g, "\n"), source)
+        return description === source && /^\w+_help$/.test(source) ? "" : description
+    }
 
-                var object = null
-                if(arg.type === "string"){
-                    object = string_item.createObject(group_column)
-                    if(object === null){
-                        console.error("can not create component string_item", arg.title)
-                        return
-                    }
-                }
-                else if(arg.type === "integer"){
-                    object = int_item.createObject(group_column)
-                    if(object === null){
-                        console.error("can not create component integer_item", arg.title)
-                        return
-                    }
-                }
-                else if(arg.type === "number"){
-                    object = float_item.createObject(group_column)
-                    if(object === null){
-                        console.error("can not create component float_item", arg.title)
-                        return
-                    }
-                }
-                else if(arg.type === "boolean"){
-                    object = bool_item.createObject(group_column)
-                    if(object === null){
-                        console.error("can not create component boolean_item", arg.title)
-                        return
-                    }
-                }
-                else if(arg.type === "enum"){
-                    object = enum_item.createObject(group_column)
-                    if(object === null){
-                        console.error("can not create component enum_item", arg.title)
-                        return
-                    }
-                }
-                else if(arg.type === "multi_line"){
-                    object = multi_line_item.createObject(group_column)
-                    if(object === null){
-                        console.error("can not create component multi_line_item", arg.title)
-                        return
-                    }
-                }
+    component SettingLabel: RowLayout {
+        id: fieldLabel
+        property var modelData: null
+        readonly property string label: modelData ? configLabel(modelData.title, modelData.name) : ""
+        readonly property string description: configDescription(modelData)
+        spacing: 4
 
+        FluText {
+            Layout.maximumWidth: Math.max(0, fieldLabel.width - (helpButton.visible ? helpButton.width + fieldLabel.spacing : 0))
+            text: fieldLabel.label
+            font: FluTextStyle.BodyStrong
+            wrapMode: Text.WrapAnywhere
+        }
 
-                if(object === null){
-                    console.error("can not create component ", arg.title)
-                    return
-                }
-                object.modelData = arg
-                group_column.data.push(object)
+        FluIconButton {
+            id: helpButton
+            objectName: "settingHelpButton"
+            visible: fieldLabel.description !== ""
+            width: 24
+            height: 24
+            iconSource: FluentIcons.StatusCircleQuestionMark
+            iconSize: 16
+            text: qsTr("Setting details")
+            onClicked: {
+                settingHelp.titleText = fieldLabel.label
+                settingHelp.detailText = fieldLabel.description
+                settingHelp.open()
             }
         }
 
+        Item { Layout.fillWidth: true }
+    }
+
+    Popup {
+        id: settingHelp
+        objectName: "settingHelpDialog"
+        property string titleText: ""
+        property string detailText: ""
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(520, Overlay.overlay ? Overlay.overlay.width - 32 : 520)
+        padding: 16
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        background: Rectangle {
+            color: FluTheme.dark ? "#2d2d2d" : "#f9f9f9"
+            radius: 6
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 12
+
+            FluText {
+                Layout.fillWidth: true
+                text: settingHelp.titleText
+                font: FluTextStyle.Subtitle
+                wrapMode: Text.WrapAnywhere
+                textFormat: Text.PlainText
+            }
+
+            ScrollView {
+                id: helpScroll
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(helpText.implicitHeight, Overlay.overlay ? Overlay.overlay.height * 0.55 : 300)
+                clip: true
+                contentWidth: availableWidth
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+                FluText {
+                    id: helpText
+                    width: helpScroll.availableWidth
+                    text: settingHelp.detailText
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                }
+            }
+
+            FluButton {
+                Layout.alignment: Qt.AlignRight
+                text: qsTr("Close details")
+                onClicked: settingHelp.close()
+            }
+        }
+    }
+
+    FluScrollablePage {
+        width: Math.min(700, parent.width)
+        height: parent.height
+        spacing: 12
+        anchors.horizontalCenter: parent.horizontalCenter
+
+        Repeater {
+            model: settingsForm.settingGroups
+
+            FluExpander {
+                id: group
+                required property var modelData
+                expand: true
+                headerText: qsTr("%1 Settings").arg(configLabel(modelData.title, modelData.name))
+                width: parent.width
+                contentHeight: fields.implicitHeight + 24
+
+                Column {
+                    id: fields
+                    spacing: 4
+                    anchors.top: parent.top
+                    anchors.topMargin: 12
+                    anchors.left: parent.left
+                    anchors.leftMargin: 15
+                    anchors.right: parent.right
+                    anchors.rightMargin: 15
+
+                    Repeater {
+                        model: group.modelData.fields
+
+                        Loader {
+                            required property var modelData
+                            readonly property var fieldData: modelData
+                            readonly property string groupName: group.modelData.name
+                            width: fields.width
+                            height: item ? item.implicitHeight : 34
+                            asynchronous: true
+                            visible: sourceComponent !== null
+                            sourceComponent: settingsForm.editorFor(fieldData.type)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    component SettingField: Item {
+        readonly property var modelData: (parent && parent.fieldData) || null
+        readonly property string groupName: parent ? parent.groupName : ""
+        readonly property string valueText: modelData ? String(modelData.value ?? "") : ""
+        readonly property string defaultText: modelData ? String(modelData.default ?? "") : ""
+
+        function saveValue(value) {
+            return modelData && groupName && settingsForm.set_task(groupName, modelData.name, value)
+        }
+    }
+
+    function editorFor(type) {
+        switch (type) {
+        case "string":
+        case "date_time":
+        case "time":
+        case "time_delta":
+            return string_item
+        case "integer":
+            return int_item
+        case "number":
+            return float_item
+        case "boolean":
+            return bool_item
+        case "enum":
+            return enum_item
+        case "multi_line":
+            return multi_line_item
+        default:
+            return null
+        }
     }
 
     Component{
         id: string_item
-        Item{
+        SettingField {
             id: stringItem
-            property var modelData: null
-            property bool isDateTime: false
+            readonly property bool isDateTime: modelData !== null && (modelData.type === "date_time" || defaultText.startsWith("2023-01-01"))
+            readonly property bool canPickWindow: taskName === "Script" && modelData !== null && modelData.name === "handle"
             width: parent.width
-            implicitHeight: string_title.implicitHeight + string_description.implicitHeight
+            implicitHeight: Math.max(fieldLabel.implicitHeight, string_text.height + 4, windowPicker.visible ? windowPicker.height + 4 : 0)
             Layout.fillHeight: true
             FluTextBox{
                 id: string_text
+                width: Math.min(300, Math.round(parent.width * 0.42)) - (windowPicker.visible ? windowPicker.width + 6 : 0)
                 anchors{
                     top: parent.top
                     topMargin: 2
-                    right: parent.right
+                    right: windowPicker.visible ? windowPicker.left : parent.right
+                    rightMargin: windowPicker.visible ? 6 : 0
                 }
-                placeholderText: ""
+                text: valueText
+                placeholderText: defaultText
                 onEditingFinished: {
                     if(stringItem.isDateTime){
                         if(string_text.text === ""){
@@ -150,194 +224,172 @@ Item {
                         }
                     }
 
-                    if(set_task(stringItem.parent.parent.parent.groupName, modelData.name, text)){
+                    if (stringItem.saveValue(text)) {
                         showSuccess( qsTr("Successful setting"))
                     }
                 }
             }
 
-            FluText{
-                id: string_title
-                anchors{
-                    top: parent.top
+            Loader {
+                id: windowPicker
+                active: stringItem.canPickWindow
+                visible: active
+                width: active ? 30 : 0
+                height: width
+                anchors.right: parent.right
+                anchors.verticalCenter: string_text.verticalCenter
+
+                sourceComponent: FluIconButton {
+                    id: pickerButton
+                    objectName: "emulatorWindowPicker"
+                    color: pickMouse.pressed ? pressedColor : pickMouse.containsMouse ? hoverColor : normalColor
+                    Accessible.name: qsTr("Drag onto the emulator window")
+
+                    contentItem: Item {
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 12
+                            height: width
+                            radius: width / 2
+                            color: "transparent"
+                            border.color: pickerButton.iconColor
+                        }
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 18
+                            height: 1
+                            color: pickerButton.iconColor
+                        }
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 1
+                            height: 18
+                            color: pickerButton.iconColor
+                        }
+                    }
+
+                    MouseArea {
+                        id: pickMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        preventStealing: true
+                        cursorShape: pressed ? Qt.CrossCursor : Qt.OpenHandCursor
+                        ToolTip.visible: containsMouse && !pressed
+                        ToolTip.delay: 400
+                        ToolTip.text: qsTr("Drag onto the emulator window")
+
+                        onReleased: {
+                            const selected = utils.window_under_cursor()
+                            if (!selected.handle) {
+                                showWarning(qsTr("No external window selected"))
+                                return
+                            }
+                            if (!stringItem.saveValue(selected.handle)) {
+                                showError(qsTr("Could not save window handle"))
+                                return
+                            }
+                            string_text.text = selected.handle
+                            showSuccess(qsTr("Selected: %1").arg(selected.title || selected.handle))
+                        }
+                    }
+                }
+            }
+
+            SettingLabel {
+                id: fieldLabel
+                modelData: stringItem.modelData
+                anchors {
                     left: parent.left
                     right: string_text.left
+                    rightMargin: 8
+                    verticalCenter: parent.verticalCenter
                 }
-                text: ""
-                font: FluTextStyle.BodyStrong
-                wrapMode: Text.WrapAnywhere
-                topPadding: 6
             }
-            FluText{
-                id: string_description
-                anchors{
-                    top: string_title.bottom
-                    left: parent.left
-                }
-                width: string_title.width
-                text: ""
-                font: FluTextStyle.Caption
-                wrapMode: Text.WordWrap
-//                textFormat: Text.PlainText
-                topPadding: 6
-                rightPadding: 6
-            }
-            onModelDataChanged: {
-                if(modelData === null){
-                    console.error("string model is null")
-                    return
-                }
-                string_text.text = modelData.value
-                string_text.placeholderText = modelData["default"]
-                if(string_text.placeholderText.startsWith("2023-01-01")){
-                    //判断是不是时间类型的变量2023-01-01
-                    stringItem.isDateTime = true
-                }
-                string_title.text = qsTr(modelData.title)
-                if( typeof modelData.description === 'undefined'){
-                    return
-                }
-                string_description.text = qsTr(modelData.description.replace("\\n","\n"))
-            }
+
         }
     }
     Component{
         id: int_item
-        Item{
+        SettingField {
             id: itemArg
-            property var modelData: null
             width: parent.width
-            implicitHeight: itemArg_title.implicitHeight + itemArg_description.implicitHeight
+            implicitHeight: Math.max(fieldLabel.implicitHeight, itemArg_text.height + 4)
             Layout.fillHeight: true
             FluTextBox{
                 id: itemArg_text
+                width: Math.min(300, Math.round(parent.width * 0.42))
                 anchors{
                     top: parent.top
                     topMargin: 2
                     right: parent.right
                 }
                 validator: IntValidator {}
-                placeholderText: ""
+                text: valueText
+                placeholderText: defaultText
                 onEditingFinished: {
-                    if(set_task(itemArg.parent.parent.parent.groupName, modelData.name, parseInt(text))){
+                    if (itemArg.saveValue(parseInt(text))) {
                         showSuccess( qsTr("Successful setting"))
                     }
                 }
             }
 
-            FluText{
-                id: itemArg_title
-                anchors{
-                    top: parent.top
+            SettingLabel {
+                id: fieldLabel
+                modelData: itemArg.modelData
+                anchors {
                     left: parent.left
                     right: itemArg_text.left
+                    rightMargin: 8
+                    verticalCenter: parent.verticalCenter
                 }
-                text: ""
-                font: FluTextStyle.BodyStrong
-                wrapMode: Text.WrapAnywhere
-                topPadding: 6
             }
-            FluText{
-                id: itemArg_description
-                anchors{
-                    top: itemArg_title.bottom
-                    left: parent.left
-                }
-                width: itemArg_title.width
-                text: ""
-                font: FluTextStyle.Caption
-                wrapMode: Text.WrapAnywhere
-//                textFormat: Text.PlainText
-                topPadding: 6
-                rightPadding: 6
-            }
-            onModelDataChanged: {
-                if(modelData === null){
-                    console.error("int model is null")
-                    return
-                }
-                itemArg_text.text = modelData.value
-                itemArg_text.placeholderText = modelData["default"]
-                itemArg_title.text = qsTr(modelData.title)
-                if( typeof modelData.description === 'undefined'){
-                    return
-                }
-                itemArg_description.text = qsTr(modelData.description)
-            }
+
         }
     }
     Component{
         id: float_item
-        Item{
+        SettingField {
             id: itemArg
-            property var modelData: null
             width: parent.width
-            implicitHeight: itemArg_title.implicitHeight + itemArg_description.implicitHeight
+            implicitHeight: Math.max(fieldLabel.implicitHeight, itemArg_text.height + 4)
             Layout.fillHeight: true
             FluTextBox{
                 id: itemArg_text
+                width: Math.min(300, Math.round(parent.width * 0.42))
                 anchors{
                     top: parent.top
                     topMargin: 2
                     right: parent.right
                 }
                 validator: DoubleValidator {}
-                placeholderText: ""
+                text: valueText
+                placeholderText: defaultText
                 onEditingFinished: {
-                    if(set_task(itemArg.parent.parent.parent.groupName, modelData.name, parseFloat(text))){
+                    if (itemArg.saveValue(parseFloat(text))) {
                         showSuccess( qsTr("Successful setting"))
                     }
                 }
             }
 
-            FluText{
-                id: itemArg_title
-                anchors{
-                    top: parent.top
+            SettingLabel {
+                id: fieldLabel
+                modelData: itemArg.modelData
+                anchors {
                     left: parent.left
                     right: itemArg_text.left
+                    rightMargin: 8
+                    verticalCenter: parent.verticalCenter
                 }
-                text: ""
-                font: FluTextStyle.BodyStrong
-                wrapMode: Text.WrapAnywhere
-                topPadding: 6
             }
-            FluText{
-                id: itemArg_description
-                anchors{
-                    top: itemArg_title.bottom
-                    left: parent.left
-                }
-                width: itemArg_title.width
-                text: ""
-                font: FluTextStyle.Caption
-                wrapMode: Text.WrapAnywhere
-//                textFormat: Text.PlainText
-                topPadding: 6
-                rightPadding: 6
-            }
-            onModelDataChanged: {
-                if(modelData === null){
-                    console.error("float model is null")
-                    return
-                }
-                itemArg_text.text = modelData.value
-                itemArg_text.placeholderText = modelData["default"]
-                itemArg_title.text = qsTr(modelData.title)
-                if( typeof modelData.description === 'undefined'){
-                    return
-                }
-                itemArg_description.text = qsTr(modelData.description)
-            }
+
         }
     }
     Component{
         id: bool_item
-        Item{
+        SettingField {
             id: itemArg
-            property var modelData: null
             width: parent.width
-            implicitHeight: itemArg_title.implicitHeight + itemArg_description.implicitHeight
+            implicitHeight: Math.max(fieldLabel.implicitHeight, itemArg_text.height + 4)
             Layout.fillHeight: true
             FluCheckBox{
                 id: itemArg_text
@@ -345,256 +397,134 @@ Item {
                     top: parent.top
                     topMargin: 2
                     right: parent.right
-                    rightMargin: 300 - 24
+                    rightMargin: Math.max(0, Math.min(300, Math.round(parent.width * 0.42)) - itemArg_text.width)
                 }
-                selected: true
+                selected: modelData !== null && modelData.value
                 clickFunc: function click_func(){
                     selected = !selected
-                    if(set_task(itemArg.parent.parent.parent.groupName, modelData.name, selected)){
+                    if (itemArg.saveValue(selected)) {
                         showSuccess( qsTr("Successful setting"))
                     }
                 }
             }
 
-            FluText{
-                id: itemArg_title
-                anchors{
-                    top: parent.top
+            SettingLabel {
+                id: fieldLabel
+                modelData: itemArg.modelData
+                anchors {
                     left: parent.left
                     right: itemArg_text.left
+                    rightMargin: 8
+                    verticalCenter: parent.verticalCenter
                 }
-                text: ""
-                font: FluTextStyle.BodyStrong
-                wrapMode: Text.WrapAnywhere
-                topPadding: 6
             }
-            FluText{
-                id: itemArg_description
-                anchors{
-                    top: itemArg_title.bottom
-                    left: parent.left
-                }
-                width: itemArg_title.width
-                text: ""
-                font: FluTextStyle.Caption
-                wrapMode: Text.WrapAnywhere
-                topPadding: 6
-                rightPadding: 6
-            }
-            onModelDataChanged: {
-                if(modelData === null){
-                    console.error("bool model is null")
-                    return
-                }
-                itemArg_text.selected = modelData.value
-                itemArg_title.text = qsTr(modelData.title)
-                if( typeof modelData.description === 'undefined'){
-                    return
-                }
-                itemArg_description.text = qsTr(modelData.description)
-            }
+
         }
     }
     Component{
         id: enum_item
-        Item{
+        SettingField {
             id: itemArg
-            property var modelData: null
+            property var selectedValue: modelData ? modelData.value : undefined
             width: parent.width
-            implicitHeight: itemArg_title.implicitHeight + itemArg_description.implicitHeight
+            implicitHeight: Math.max(fieldLabel.implicitHeight, itemArg_text.height + 4)
             Layout.fillHeight: true
             FComboBox{
                 id: itemArg_text
-                width: 300
+                width: Math.min(300, Math.round(parent.width * 0.42))
                 anchors{
                     top: parent.top
                     topMargin: 2
                     right: parent.right
                 }
-                model: ["0", "1", "2"]
+                textRole: "label"
+                valueRole: "value"
+                model: modelData ? modelData.options.map(value => ({
+                    label: configLabel(String(value), String(value), "ArgOptions"), value: value
+                })) : []
+                currentIndex: modelData ? modelData.options.indexOf(itemArg.selectedValue) : -1
                 onActivated: {
-                    if(set_task(itemArg.parent.parent.parent.groupName, modelData.name, currentText)){
+                    if (itemArg.saveValue(currentValue)) {
+                        itemArg.selectedValue = currentValue
                         showSuccess( qsTr("Successful setting"))
                     }
                 }
             }
 
-            FluText{
-                id: itemArg_title
-                anchors{
-                    top: parent.top
+            SettingLabel {
+                id: fieldLabel
+                modelData: itemArg.modelData
+                anchors {
                     left: parent.left
                     right: itemArg_text.left
+                    rightMargin: 8
+                    verticalCenter: parent.verticalCenter
                 }
-                text: ""
-                font: FluTextStyle.BodyStrong
-                wrapMode: Text.WrapAnywhere
-                topPadding: 6
             }
-            FluText{
-                id: itemArg_description
-                anchors{
-                    top: itemArg_title.bottom
-                    left: parent.left
-                }
-                width: itemArg_title.width
-                text: ""
-                font: FluTextStyle.Caption
-                wrapMode: Text.WrapAnywhere
-//                textFormat: Text.PlainText
-                topPadding: 6
-                rightPadding: 6
-            }
-            onModelDataChanged: {
-                if(modelData === null){
-                    console.error("enum model is null")
-                    return
-                }
-                itemArg_text.model = modelData.options
-                itemArg_text.show(modelData.value)
-                itemArg_title.text = qsTr(modelData.title)
-                if( typeof modelData.description === 'undefined'){
-                    return
-                }
-                itemArg_description.text = qsTr(modelData.description)
-            }
+
         }
     }
     Component{
         id: multi_line_item
-        Item{
+        SettingField {
             id: multiLineItem
-            property var modelData: null
             width: parent.width
-            implicitHeight: string_title.implicitHeight + string_description.implicitHeight
-            height: if(string_text.height > (string_title.implicitHeight + string_description.implicitHeight)){
-                        return string_text.height
-                    }else{
-                        return string_title.implicitHeight + string_description.implicitHeight
-                    }
-
+            implicitHeight: Math.max(fieldLabel.implicitHeight, string_text.height + 4)
             Layout.fillHeight: true
             FluMultilineTextBox{
                 id: string_text
+                width: Math.min(300, Math.round(parent.width * 0.42))
                 anchors{
                     top: parent.top
                     topMargin: 2
                     right: parent.right
                 }
-                placeholderText: ""
+                text: valueText
+                placeholderText: defaultText
                 onEditingFinished: {
-                    if(set_task(multiLineItem.parent.parent.parent.groupName, modelData.name, text)){
+                    if (multiLineItem.saveValue(text)) {
                         showSuccess( qsTr("Successful setting"))
                     }
                 }
 //                onTextChanged: {
-//                    if(set_task(multiLineItem.parent.parent.parent.groupName, modelData.name, text)){
+//                    if(set_task(multiLineItem.groupName, modelData.name, text)){
 //                        showSuccess( qsTr("Successful setting"))
 //                    }
 //                }
             }
 
-            FluText{
-                // 设置的名称
-                id: string_title
-                anchors{
-                    top: parent.top
+            SettingLabel {
+                id: fieldLabel
+                modelData: multiLineItem.modelData
+                anchors {
                     left: parent.left
                     right: string_text.left
+                    rightMargin: 8
+                    top: parent.top
                 }
-                text: ""
-                font: FluTextStyle.BodyStrong
-                wrapMode: Text.WrapAnywhere
-                topPadding: 6
             }
-            FluText{
-                //描述
-                id: string_description
-                anchors{
-                    top: string_title.bottom
-                    left: parent.left
-                }
-                width: string_title.width
-                text: ""
-                font: FluTextStyle.Caption
-                wrapMode: Text.WordWrap
-                topPadding: 6
-                rightPadding: 6
-            }
-            onModelDataChanged: {
-                if(modelData === null){
-                    console.error("string model is null")
-                    return
-                }
-                string_text.text = modelData.value
-                string_text.placeholderText = modelData["default"]
 
-                string_title.text = qsTr(modelData.title)
-                if( typeof modelData.description === 'undefined'){
-                    return
-                }
-                string_description.text = qsTr(modelData.description.replace("\\n","\n"))
-            }
         }
     }
-    onArgsDataChanged: {
-
-    }
-    onValueDataChanged: {
-
-    }
-    onUpdataData: {
-        if(argsData === ""){
-            console.error("解析 顺序出问题了")
+    Component.onCompleted: {
+        if (!argsData || !valueData)
             return
-        }
-        if(valueData === ""){
-            console.debug("没有数据")
-        }
 
-        const args = JSON.parse(argsData)
+        const schema = JSON.parse(argsData)
         const values = JSON.parse(valueData)
-        const group = MP.parseGroup(args["properties"])
-        const groups = MP.parseGroups(args["properties"])
+        const definitions = schema["$defs"] || schema.definitions || {}
+        const groups = []
+        for (const name in schema.properties) {
+            const reference = schema.properties[name].$ref
+            if (!reference)
+                continue
 
-        for(let task in group){
-            const argument = MP.parseArgument(args.definitions, group[task])
-            const groupLetter = groups[group[task]]
-            const argumentVuale = MP.mergeArgument(argument, values[groupLetter])
-//            console.debug(JSON.stringify( argumentVuale ))
-//            console.debug("---------------------------------------------------------------")
-            createGroup(groupLetter, group[task], argumentVuale)
+            const title = MP.parseRef(reference)
+            const fields = MP.parseArgument(definitions, title)
+            if (fields)
+                groups.push({name: name, title: title, fields: MP.mergeArgument(fields, values[name] || {})})
         }
-    }
-
-    /**
-     * 创建某个组 的显示组件并显示
-     * @param {Object} groupName 变量的名字 是小写的
-     * @param {Object} groupTitle 用于向用户显示的名字 大写的
-     * @param {Object} argumentVaule 总的显示的参数
-     * @returns {Object}
-     */
-    function createGroup(groupName, groupTitle, argumentValue){
-        if(!groupName){
-            console.error("no group name")
-            return
-        }
-        if(!groupTitle){
-            console.error("no group title")
-            return
-        }
-
-        const object = group_item.createObject(contentScrollable)
-        if(object !== null){
-            object.groupName = groupName
-            object.groupTitle = qsTr(groupTitle)
-            object.argumentValue = argumentValue
-
-            contentScrollable.content.push(object)
-        }
-        else{
-            console.error('create group item failed!')
-        }
+        settingGroups = groups
     }
 
     function set_task(group, arg, value){

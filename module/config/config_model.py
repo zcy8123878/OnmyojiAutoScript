@@ -236,6 +236,19 @@ class ConfigModel(ConfigBase):
             return ''
         return task.json()
 
+    def gui_task_list(self) -> str:
+        tasks = {}
+        for name, value in self.model_dump().items():
+            if name == 'restart' or not isinstance(value, dict) or 'scheduler' not in value:
+                continue
+
+            scheduler = value['scheduler']
+            tasks[self.type(name)] = {
+                'enable': scheduler['enable'],
+                'next_run': str(scheduler['next_run']),
+            }
+        return json.dumps(tasks)
+
     def save(self) -> None:
         """
 

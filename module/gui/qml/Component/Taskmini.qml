@@ -10,7 +10,7 @@ Item {
     height: 40
     visible: true
 
-    property alias name: taskName.text
+    property string name: ""
     property alias nextRun: taskTime.text
     signal click(string title)
 
@@ -19,10 +19,13 @@ Item {
         anchors{
             left: parent.left
             leftMargin: 0
+            right: settingButton.left
+            rightMargin: 6
             top: parent.top
             topMargin: 0
         }
-        text: "taskName"
+        text: qsTranslate("FluTreeView", root.name)
+        elide: Text.ElideRight
         font: FluTextStyle.BodyStrong
     }
     FluText{
@@ -43,10 +46,10 @@ Item {
             rightMargin: 0
             verticalCenter: parent.verticalCenter
         }
-        text:"setting"
+        text: qsTranslate("TaskList", "Settings")
         onClicked: {
-            showSuccess(name)
-            root.click(configName)
+            showSuccess(taskName.text)
+            root.click(root.name)
         }
     }
     // 使用这个的前提是 data 是字符串

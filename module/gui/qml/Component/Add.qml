@@ -7,7 +7,7 @@ import "../Global"
 
 FluContentDialog{
     id:dialog
-    title:"Add new config"
+    title: qsTr("Add new config")
 
     signal updateScriptItems
 
@@ -43,7 +43,7 @@ FluContentDialog{
             }
             spacing: 10
             FluText{
-                text: 'New name'
+                text: qsTr("New name")
                 leftPadding: 6
                 font: FluTextStyle.Caption
             }
@@ -54,7 +54,7 @@ FluContentDialog{
                 validator: RegularExpressionValidator { regularExpression: /^[a-zA-Z0-9]*$/ }
             }
             FluText{
-                text: 'Copy from existing config'
+                text: qsTr("Copy from existing config")
                 leftPadding: 6
                 font: FluTextStyle.Caption
             }

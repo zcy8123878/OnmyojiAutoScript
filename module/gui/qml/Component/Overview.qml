@@ -22,7 +22,7 @@ Item {
 
     Item{
         id: leftScheduler
-        width: 260
+        width: Math.min(260, Math.max(175, Math.round(root.width * 0.4)))
         anchors{
             left: parent.left
             top: parent.top
@@ -37,17 +37,17 @@ Item {
                 anchors.fill: parent
                 property int scriptState: 0  // 0是
                 FluText{
-                    text: 'Scheduler'
+                    text: qsTr("Scheduler")
                     Layout.leftMargin: 16
                     font: FluTextStyle.Subtitle
                     Layout.alignment: Qt.AlignVCenter | Qt.AlignLeft
                 }
                 FluIconButton{
                      Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
-                    text: "Restart"
+                    text: qsTr("Restart")
                     iconSource: FluentIcons.RepeatAll
                     onClicked: {
-                        showSuccess("Restart"+" "+configName)
+                        showSuccess(qsTr("Restarting %1").arg(configName))
                         process_manager.restart(configName)
                         setStatus(MainEvent.RunStatus.Free)
                         textLog.text = ''
@@ -58,8 +58,7 @@ Item {
                     id: startStart
                     Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
                     Layout.rightMargin: 16
-                    text: {if(overStatus.runStatus === MainEvent.RunStatus.Run){return "Stop"}
-                           else{return "Start"}}
+                    text: overStatus.runStatus === MainEvent.RunStatus.Run ? qsTr("Stop") : qsTr("Start")
                     selected: {if(overStatus.runStatus === MainEvent.RunStatus.Free){return true}
                                 else{return false}}
                     disabled: {if(overStatus.runStatus === MainEvent.RunStatus.Error ||
@@ -95,7 +94,7 @@ Item {
                 width: parent.width
                 spacing: 8
                 FluText{
-                    text: 'Running'
+                    text: qsTr("Running")
                     Layout.leftMargin: 16
                     Layout.topMargin: 6
                     font: FluTextStyle.Subtitle
@@ -111,6 +110,7 @@ Item {
                     id: task_running
                     visible: false
                     Layout.leftMargin: 16
+                    Layout.preferredWidth: schedulerRunning.width - 32
                     onClick: {
                         root.splitPanel.title = task_running.name
                     }
@@ -122,7 +122,7 @@ Item {
             anchors.top: schedulerRunning.bottom
             anchors.topMargin: 10
             width: parent.width
-            height: 240
+            height: Math.min(240, Math.max(100, Math.round(leftScheduler.height * 0.4)))
             FluText{
                 id: pendingText
                 anchors{
@@ -131,7 +131,7 @@ Item {
 
                 }
                 width: parent.width
-                text: 'Pending'
+                text: qsTr("Pending")
                 leftPadding: 16
                 font: FluTextStyle.Subtitle
             }
@@ -158,8 +158,7 @@ Item {
                     horizontalCenter: parent.horizontalCenter
                 }
 
-                width: 225
-                height: 200
+                width: Math.min(225, parent.width - 20)
                 clip: true
                 spacing: 8
                 model: ListModel{
@@ -167,6 +166,7 @@ Item {
                 }
                 delegate: Component{
                     Taskmini{
+                        width: pendingListView.width
                         name: model.name
                         nextRun: model.next_run
                         onClick: {
@@ -195,7 +195,7 @@ Item {
 
                 }
                 width: parent.width
-                text: 'Waiting'
+                text: qsTr("Waiting")
                 leftPadding: 16
                 font: FluTextStyle.Subtitle
             }
@@ -220,7 +220,7 @@ Item {
                         bottomMargin: 8
                         horizontalCenter: parent.horizontalCenter
                     }
-                    width: 225
+                    width: Math.min(225, parent.width - 20)
                     clip: true
                     spacing: 8
                     model: ListModel{
@@ -228,6 +228,7 @@ Item {
                     }
                     delegate: Component{
                         Taskmini{
+                            width: waitingListView.width
                             name: model.name
                             nextRun: model.next_run
                             onClick: {
@@ -251,7 +252,7 @@ Item {
             anchors.fill: parent
             RowLayout.alignment: Qt.AlignRight | Qt.AlignVCenter
             FluText{
-                text: 'Log'
+                text: qsTr("Log")
                 Layout.leftMargin: 16
                 font: FluTextStyle.Subtitle
                 Layout.alignment: Qt.AlignVCenter | Qt.AlignLeft
@@ -263,16 +264,9 @@ Item {
             FluToggleButton{
                 Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
                 Layout.rightMargin: 16
-                text:"Auto Scroll On"
+                text: selected ? qsTr("Auto Scroll On") : qsTr("Auto Scroll Off")
                 selected: true
-                onClicked: {
-                    selected = !selected
-                    if(selected){
-                        text = "Auto Scroll On"
-                    }else{
-                        text = "Auto Scroll Off"
-                    }
-                }
+                onClicked: selected = !selected
             }
         }
     }

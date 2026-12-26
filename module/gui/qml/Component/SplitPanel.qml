@@ -6,22 +6,31 @@ import "../Global"
 Item {
     id: splitPanel
     property string title: ""
+    property var menuData: null
+    property bool waitingForContent: false
+
+    Connections {
+        target: MainEvent
+        function onLanguageChanged() {
+            if (splitPanel.menuData !== null)
+                Qt.callLater(splitPanel.rebuildMenu)
+        }
+    }
 
     // 左边菜单
     FluArea{
         id: menuArea
         anchors.left: parent.left
         height: parent.height
-        width: 200
+        width: Math.min(200, Math.max(120, Math.round(splitPanel.width * 0.2)))
         FluTreeView{
             id: menu_tree
             anchors.fill: parent
             selectionMode: FluTabView.SizeToContent
 
             onItemClicked:(model)=>{
-                    MainEvent.menuTitle = model.text
-                    splitPanel.title = model.text
-                    showSuccess(model.text)
+                    MainEvent.menuTitle = model.data.itemId
+                    splitPanel.title = model.data.itemId
                 }
         }
     }
@@ -58,31 +67,37 @@ Item {
         anchors.bottomMargin: 12
     }
 
+    BusyIndicator {
+        anchors.centerIn: contentLoader
+        running: contentLoader.visible && (splitPanel.waitingForContent || contentLoader.status === Loader.Loading)
+        visible: running
+    }
+
     //创建左边的菜单，最多两级
     //['home', 'xxx':['x1', 'x2']]  是英文的
     function create(data){
-        var datas = []
-        for(var items in data){
-            if(items.length === 0){
-                datas.push(menu_tree.createItem(items,false))
-            }else{
-                var da = []
-                for(var item in data[items]){
-                    if (typeof data[items][item] !== "string") {
-                      continue
-                    }
-                    da.push(menu_tree.createItem(data[items][item], false))
-                }
-                datas.push(menu_tree.createItem(items, true, da))
-            }
+        menuData = data
+        rebuildMenu()
+    }
+
+    function rebuildMenu() {
+        const items = []
+        for (const groupId in menuData) {
+            const children = menuData[groupId]
+                .filter(itemId => typeof itemId === "string")
+                .map(itemId => menu_tree.createItem(qsTranslate("FluTreeView", itemId), false, [], {itemId: itemId}))
+            items.push(menu_tree.createItem(qsTranslate("FluTreeView", groupId), children.length > 0, children, {itemId: groupId}))
         }
-        menu_tree.updateData(datas)
+        menu_tree.updateData(items)
     }
 
     //右侧的分为两个部分一个部分是contentDefalut表示固定的不动的
     //第二个部分是一个加载器动态加载不同的组件
     //显示固定的部分
     function showDefalut(){
+        waitingForContent = false
+        if (contentLoader.status === Loader.Loading)
+            contentLoader.active = false
         contentDefalut.visible = true
         contentLoader.visible = false
         contentDefalut.focus = true
@@ -102,37 +117,28 @@ Item {
     }
     //
     function setLoader(component){
+        waitingForContent = false
+        if (contentLoader.sourceComponent !== component)
+            contentLoader.active = false
+        contentLoader.asynchronous = false
         contentLoader.sourceComponent = component
+        contentLoader.active = true
         showLoader()
     }
 
-    //获取固定的部分的对象的，方便更改属性
-//    function getDefalut(){
-//        return contentDefalut.item
-//    }
-    //方便更改属性
-//    function getDefalut(){
-//        return contentLoader.item
-//    }
-    //设置右边显示的参数项，输入的序列的字符串
-    function setLoaderData(args, value){
-        if (!contentLoader.item) {
-            console.log("SplitPanel: contentLoader.item is null in setLoaderData")
-            return
-        }
-        contentLoader.item.argsData = args
-        contentLoader.item.valueData = value
-        contentLoader.item.updataData()
+    function setLoaderSource(url, properties = {}) {
+        waitingForContent = false
+        contentLoader.active = false
+        contentLoader.asynchronous = true
+        contentLoader.setSource(url, properties)
+        contentLoader.active = true
+        showLoader()
     }
 
-    //设置上下文
-    function setLoaderContext(configName, taskName){
-        if (!contentLoader.item) {
-            console.log("SplitPanel: contentLoader.item is null in setLoaderContext")
-            return
-        }
-        contentLoader.item.configName = configName
-        contentLoader.item.taskName = taskName
+    function showLoaderPending() {
+        waitingForContent = true
+        contentLoader.active = false
+        showLoader()
     }
 
     //设置配置的名称

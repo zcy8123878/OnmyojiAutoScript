@@ -13,7 +13,6 @@ import time
 import os
 import inflection
 import asyncio
-import json
 
 from datetime import date
 import threading
@@ -136,7 +135,16 @@ class Script:
         初始化zerorpc服务，返回端口号
         :return:
         """
-        self.server = zerorpc.Server(self)
+        # Register methods directly so ZeroRPC does not evaluate lazy properties like device.
+        self.server = zerorpc.Server({
+            'gui_args': self.gui_args,
+            'gui_menu': self.gui_menu,
+            'gui_task': self.gui_task,
+            'gui_set_task': self.gui_set_task,
+            'gui_mirror_image': self.gui_mirror_image,
+            'gui_task_list': self.gui_task_list,
+            'start_loop': self.start_loop,
+        })
         try:
             self.server.bind(f'tcp://127.0.0.1:{port}')
             return port
@@ -265,21 +273,7 @@ class Script:
         获取给gui显示的任务列表
         :return:
         """
-        result = {}
-        for key, value in self.config.model.dict().items():
-            if isinstance(value, str):
-                continue
-            if key == "restart":
-                continue
-            if "scheduler" not in value:
-                continue
-
-            scheduler = value["scheduler"]
-            item = {"enable": scheduler["enable"],
-                    "next_run": str(scheduler["next_run"])}
-            key = self.config.model.type(key)
-            result[key] = item
-        return json.dumps(result)
+        return self.config.model.gui_task_list()
 
     def _release_token_before_wait(func):
         @wraps(func)
